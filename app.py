@@ -123,6 +123,9 @@ def dashboard():
         Role: <select name="role"><option>lecturer</option><option>student</option></select>
         <button>Add User</button></form>
         <h4>All Users</h4><ul>{rows}</ul>
+        <form method="POST" action="/clear-attendance" onsubmit="return confirm('Clear ALL attendance? This cannot be undone.')">
+        <button style="background:#dc2626;">🗑️ Clear Test Attendance</button>
+        </form>
         """ + footer()
     if role == "lecturer":
         return header() + """
@@ -133,6 +136,18 @@ def dashboard():
     con=db(); rows=con.execute("SELECT * FROM attendance WHERE student_email=? ORDER BY date DESC", (session["email"],)).fetchall(); con.close()
     html="".join([f"<li>{r['date']} - {r['course']} - <b>{r['status']}</b></li>" for r in rows]) or "No attendance yet"
     return header() + f"<h3>My Attendance</h3><ul>{html}</ul><a href='/enter-code'><button>🔑 Enter My Check-in Code</button></a>" + footer()
+
+@app.route("/clear-attendance", methods=["POST"])
+def clear_attendance():
+    if session.get("role") != "admin":
+        return redirect("/login")
+    con = db()
+    con.execute("DELETE FROM attendance")
+    con.execute("DELETE FROM codes")
+    con.execute("DELETE FROM sessions")
+    con.commit()
+    con.close()
+    return redirect("/dashboard")
 
 @app.route("/add-user", methods=["POST"])
 def add_user():
@@ -265,7 +280,6 @@ def enter_code():
         con.execute("UPDATE attendance SET status='Present' WHERE student_email=? AND course=? AND date=?", (session["email"], c["course"], c["date"]))
         con.commit(); con.close()
         return header() + f"<h3>✅ Final Check-in Complete!</h3><p>You are now <b>Present</b> for {c['course']}</p><a href='/dashboard'>View My Attendance</a>" + footer()
-    # FIXED: GET - show WhatsApp button here too, so code is never lost
     con = db()
     code_row = con.execute("SELECT code, course FROM codes WHERE student_email=? AND used=0 ORDER BY rowid DESC LIMIT 1", (session["email"],)).fetchone()
     user_row = con.execute("SELECT phone FROM users WHERE email=?", (session["email"],)).fetchone()
