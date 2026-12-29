@@ -267,14 +267,29 @@ def enter_code():
         con.execute("UPDATE attendance SET status='Present' WHERE student_email=? AND course=? AND date=?", (session["email"], c["course"], c["date"]))
         con.commit(); con.close()
         return header() + f"<h3>✅ Final Check-in Complete!</h3><p>You are now <b>Present</b> for {c['course']}</p><a href='/dashboard'>View My Attendance</a>" + footer()
-    return header() + """
-    <h3>Final Check-in</h3>
-    <p>Enter the 6-digit code from your WhatsApp:</p>
-    <form method="POST">
-    <input name="code" placeholder="e.g. 482913" required style="font-size:24px;text-align:center;letter-spacing:6px">
-    <button>Confirm Check-in</button>
-    </form>
-    """ + footer()
+    # Get latest code + phone for WhatsApp button
+code_row = con.execute("SELECT code FROM codes WHERE student_email=? AND used=0 ORDER BY rowid DESC LIMIT 1", (session["email"],)).fetchone()
+user_row = con.execute("SELECT phone FROM users WHERE email=?", (session["email"],)).fetchone()
+my_code = code_row[0] if code_row else ""
+my_phone = user_row[0] if user_row else ""
+con.close()
+return header() + f"""
+<h3>Final Check-in</h3>
+<div style="background:#e8f5e9; padding:15px; border-radius:10px; text-align:center; margin-bottom:15px;">
+  <p style="margin:0 0 10px; font-weight:bold;">Step 1: Get your code on WhatsApp</p>
+  <a href="https://wa.me/{my_phone}?text=Your%20GCTU%20check-in%20code%20is%20{my_code}"
+     target="_blank"
+     style="display:block; background:#25D366; color:white; padding:12px; border-radius:8px; text-decoration:none; font-weight:bold;">
+     📱 Send Code to My WhatsApp
+  </a>
+  <p style="font-size:13px; margin:10px 0 0;">Tap it, WhatsApp opens, press Send ➤, your code is in the message.</p>
+</div>
+<p>Enter the 6-digit code from your WhatsApp:</p>
+<form method="post">
+<input name="code" placeholder="e.g. 482913" required style="font-size:24px;text-align:center;letter-spacing:6px">
+<button>Confirm Check-in</button>
+</form>
+""" + footer()
 
 @app.route("/session/<code>")
 def session_view(code):
