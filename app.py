@@ -184,7 +184,7 @@ def my_classes():
         <form method="POST" action="/create-session">
         <input type="hidden" name="class_id" value="{c['id']}">
         <input type="hidden" name="course" value="{c['course']}">
-        <button>Create QR Code (35 sec)</button>
+        <button>Create QR Code (Auto - changes every 35 sec)</button>
         </form>
         """
     con.close()
@@ -209,7 +209,7 @@ def enroll():
     con=db(); con.execute("INSERT INTO enrollments (class_id, student_email) VALUES (?,?)", (request.form["class_id"], request.form["student_email"])); con.commit(); con.close()
     return redirect("/my-classes")
 
-# ---------- QR + WHATSAPP CODE ----------
+# ---------- QR + WHATSAPP CODE - AUTO QR ----------
 @app.route("/create-session", methods=["POST"])
 def create_session():
     if session.get("role") != "lecturer": return redirect("/login")
@@ -222,13 +222,28 @@ def create_session():
     img = qrcode.make(url)
     buf = io.BytesIO(); img.save(buf, format="PNG"); buf.seek(0)
     b64 = base64.b64encode(buf.getvalue()).decode()
+    course = request.form['course']
+    class_id = request.form['class_id']
     return header() + f"""
-    <h3>QR for {request.form['course']}</h3>
-    <p>Valid for <b>35 SECONDS ONLY</b></p>
+    <h3>QR for {course}</h3>
+    <p>Valid for <b>35 SECONDS ONLY</b> - Changes automatically!</p>
+    <p>New QR in: <b id="count">35</b> sec</p>
     <div style="text-align:center"><img src="data:image/png;base64,{b64}" width="250"></div>
     <p style="text-align:center">Students scan now!</p>
     <a href="/session/{code}"><button>👀 See Live List - Who Checked In</button></a>
-    <a href="/my-classes">Back</a>
+    <form id="autoForm" method="POST" action="/create-session" style="display:none;">
+    <input type="hidden" name="class_id" value="{class_id}">
+    <input type="hidden" name="course" value="{course}">
+    </form>
+    <script>
+    let s = 35;
+    setInterval(function(){{
+        s--;
+        document.getElementById('count').innerText = s;
+        if(s <= 0){{ document.getElementById('autoForm').submit(); }}
+    }}, 1000);
+    </script>
+    <a href="/my-classes">Back / Stop Auto QR</a>
     """ + footer()
 
 @app.route("/scan/<code>")
@@ -287,6 +302,8 @@ def enter_code():
     my_course = code_row["course"] if code_row else ""
     my_phone = user_row["phone"] if user_row and user_row["phone"] else ""
     con.close()
+    if not my_code:
+        return header() + "<h3>Final Check-in</h3><p style='color:red; font-weight:bold;'>⚠️ No code found yet.<br>Please scan the QR code in class FIRST, then come back here.</p><a href='/dashboard'>Back to Dashboard</a>" + footer()
     wa_link = f"https://wa.me/{my_phone}?text=Your GCTU check-in code for {my_course} is {my_code}. Enter it in the app to complete check-in."
     return header() + f"""
     <h3>Final Check-in</h3>
